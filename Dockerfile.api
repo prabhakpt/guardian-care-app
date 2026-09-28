@@ -1,0 +1,63 @@
+# ─── Stage 1: Install dependencies ───────────────────────────────────────────
+FROM node:18-alpine AS deps
+RUN apk add --no-cache libc6-compat openssl
+WORKDIR /app
+
+# Copy workspace manifests
+COPY package.json package-lock.json* ./
+COPY packages/api/package.json ./packages/api/
+COPY packages/db/package.json ./packages/db/
+COPY packages/common/package.json ./packages/common/
+
+RUN npm ci
+
+# ─── Stage 2: Build ───────────────────────────────────────────────────────────
+FROM node:18-alpine AS builder
+RUN apk add --no-cache openssl
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/package.json ./package.json
+
+# Copy source
+COPY packages/db ./packages/db
+COPY packages/common ./packages/common
+COPY packages/api ./packages/api
+
+# Generate Prisma client
+RUN npm run db:generate
+
+# Build NestJS API
+RUN npm run build --workspace=packages/api
+
+# ─── Stage 3: Production runner ───────────────────────────────────────────────
+FROM node:18-alpine AS runner
+RUN apk add --no-cache openssl wget
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# Non-root user for security
+RUN addgroup --system --gid 1001 nodejs \
+ && adduser --system --uid 1001 nestjs
+
+# Copy built output and required files
+COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nestjs:nodejs /app/package.json ./package.json
+COPY --from=builder --chown=nestjs:nodejs /app/packages/api/dist ./packages/api/dist
+COPY --from=builder --chown=nestjs:nodejs /app/packages/api/package.json ./packages/api/package.json
+COPY --from=builder --chown=nestjs:nodejs /app/packages/db ./packages/db
+COPY --from=builder --chown=nestjs:nodejs /app/packages/common ./packages/common
+
+USER nestjs
+
+EXPOSE 3001
+ENV PORT=3001
+ENV HOSTNAME="0.0.0.0"
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3001/api/health || exit 1
+
+CMD ["node", "packages/api/dist/main"]

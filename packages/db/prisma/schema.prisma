@@ -1,0 +1,337 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String               @id @default(uuid())
+  email                 String               @unique
+  password_hash         String
+  name                  String?
+  role                  String               @default("user")
+  phone                 String?
+  avatar_url            String?
+  preferences           Json?
+  address               String?
+  latitude              Float?
+  longitude             Float?
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
+  is_active             Boolean              @default(true)
+  rejected_reason       String?
+  accepted_at           DateTime?
+  audit_logs            AuditLog[]
+  password_reset_tokens PasswordResetToken[]
+  payments              Payment[]
+  device_tokens         DeviceToken[]
+
+  service_requests      ServiceRequest[]
+  subscriptions         Subscription[]
+  reviews               Review[]
+
+  @@map("users")
+}
+
+model Service {
+  id                String            @id @default(uuid())
+  title             String
+  short_description String?
+  long_description  String?
+  category          String?
+  duration_minutes  Int?
+  created_at        DateTime          @default(now())
+  updated_at        DateTime          @updatedAt
+  providers         ProviderService[]
+  service_requests  ServiceRequest[]
+
+  @@map("services")
+}
+
+model Package {
+  id            String         @id @default(uuid())
+  title         String
+  description   String?
+  price_cents   Int
+  currency      String         @default("INR")
+  duration_days Int
+  includes      Json?
+  is_public     Boolean        @default(true)
+  created_at    DateTime       @default(now())
+  subscriptions Subscription[]
+
+  @@map("packages")
+}
+
+model Subscription {
+  id          String           @id @default(uuid())
+  user_id     String?
+  package_id  String?
+  start_date  DateTime         @db.Date
+  end_date    DateTime         @db.Date
+  status      String           @default("pending")
+  auto_renew  Boolean          @default(false)
+  created_at  DateTime         @default(now())
+  provider_id String?
+  service_id  String?
+  payments    Payment[]
+  package     Package?         @relation(fields: [package_id], references: [id])
+  provider    ServiceProvider? @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  user        User?            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model ServiceProvider {
+  id                    String               @id @default(uuid())
+  email                 String               @unique
+  password_hash         String
+  company_name          String
+  address               String?
+  contact_numbers       String[]
+  is_active             Boolean              @default(false)
+  rejected_reason       String?
+  created_at            DateTime             @default(now())
+  approved_at           DateTime?
+  password_reset_tokens PasswordResetToken[]
+  services              ProviderService[]
+  service_persons       ServicePerson[]
+  subscriptions         Subscription[]
+  provider_notifications ProviderNotification[]
+  service_requests      ServiceRequest[]
+  device_tokens         DeviceToken[]
+
+  @@map("service_providers")
+}
+
+model ServicePerson {
+  id                   String          @id @default(uuid())
+  provider_id          String
+  first_name           String
+  last_name            String
+  email                String          @unique
+  password_hash        String?
+  address              String
+  city                 String
+  state                String
+  pincode              String
+  contact_number       String
+  aadhar_number        String
+  photo_url            String?
+  service_types        String[]        @default([])
+  rating               Float           @default(5.0)
+  total_earnings_cents Int             @default(0)
+  is_active            Boolean         @default(true)
+  current_latitude     Float?
+  current_longitude    Float?
+  last_location_update DateTime?
+  created_at           DateTime        @default(now())
+  updated_at           DateTime        @updatedAt
+  provider             ServiceProvider @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  service_requests     ServiceRequest[]
+  reviews              Review[]
+  helper_locations     HelperLocation[]
+  device_tokens        DeviceToken[]
+
+  @@map("service_persons")
+}
+
+model ProviderService {
+  id          String          @id @default(uuid())
+  provider_id String
+  service_id  String
+  created_at  DateTime        @default(now())
+  provider    ServiceProvider @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  service     Service         @relation(fields: [service_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider_id, service_id])
+  @@map("provider_services")
+}
+
+model ServiceRequest {
+  id                     String    @id @default(uuid())
+  user_id                String
+  service_id             String
+  date_requested         DateTime
+  status                 String    @default("requested")
+  assigned_helper_id     String?
+  notes                  String?
+  created_at             DateTime  @default(now())
+  end_date               DateTime?
+  start_date             DateTime?
+  helper_started_at      DateTime?
+  helper_arrived_at      DateTime?
+  assigned_helper        ServicePerson? @relation(fields: [assigned_helper_id], references: [id])
+  service                Service   @relation(fields: [service_id], references: [id])
+  user                   User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  provider_id            String?
+  provider               ServiceProvider? @relation(fields: [provider_id], references: [id])
+  provider_notifications ProviderNotification[]
+  review                 Review?
+  helper_locations       HelperLocation[]
+
+  @@map("service_requests")
+}
+
+model Review {
+  id                String         @id @default(uuid())
+  service_request_id String        @unique
+  service_person_id  String
+  user_id            String
+  rating             Int
+  comment            String?
+  created_at         DateTime       @default(now())
+  service_request    ServiceRequest @relation(fields: [service_request_id], references: [id])
+  service_person     ServicePerson  @relation(fields: [service_person_id], references: [id])
+  user               User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Payment {
+  id                  String        @id @default(uuid())
+  user_id             String
+  subscription_id     String?
+  amount_cents        Int
+  currency            String        @default("INR")
+  payment_provider    String
+  provider_payment_id String?
+  status              String        @default("initiated")
+  created_at          DateTime      @default(now())
+  payment_method      String?
+  transaction_meta    Json?
+  subscription        Subscription? @relation(fields: [subscription_id], references: [id])
+  user                User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  actor_user_id String?
+  action        String
+  entity_type   String
+  entity_id     String?
+  metadata      Json?
+  created_at    DateTime @default(now())
+  actor         User?    @relation(fields: [actor_user_id], references: [id])
+
+  @@map("audit_logs")
+}
+
+model PasswordResetToken {
+  id          String           @id @default(uuid())
+  user_id     String?
+  provider_id String?
+  token       String           @unique
+  expires_at  DateTime
+  used        Boolean          @default(false)
+  created_at  DateTime         @default(now())
+  provider    ServiceProvider? @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  user        User?            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([provider_id])
+  @@index([token])
+  @@map("password_reset_tokens")
+}
+
+model ProviderNotification {
+  id                 String          @id @default(uuid())
+  provider_id        String
+  service_request_id String
+  user_name          String
+  user_location      String
+  service_type       String
+  status             String          @default("pending")
+  created_at         DateTime        @default(now())
+  responded_at       DateTime?
+  provider           ServiceProvider @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  service_request    ServiceRequest  @relation(fields: [service_request_id], references: [id], onDelete: Cascade)
+
+  @@index([provider_id])
+  @@index([service_request_id])
+  @@index([status])
+  @@map("provider_notifications")
+}
+
+model Contact {
+  id                String   @id @default(uuid())
+  name              String
+  email             String
+  contact_number    String
+  additional_details String?
+  status            String   @default("new")
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  @@map("contacts")
+}
+
+model HelperLocation {
+  id                 String          @id @default(uuid())
+  helper_id          String
+  service_request_id String?
+  latitude           Float
+  longitude          Float
+  heading            Float?
+  speed              Float?
+  accuracy           Float?
+  timestamp          DateTime        @default(now())
+  created_at         DateTime        @default(now())
+  helper             ServicePerson   @relation(fields: [helper_id], references: [id], onDelete: Cascade)
+  service_request    ServiceRequest? @relation(fields: [service_request_id], references: [id], onDelete: SetNull)
+
+  @@index([helper_id])
+  @@index([service_request_id])
+  @@index([timestamp])
+  @@map("helper_locations")
+}
+
+// Device tokens for push notifications (FCM/APNs)
+model DeviceToken {
+  id            String           @id @default(uuid())
+  user_id       String?
+  provider_id   String?
+  helper_id     String?
+  fcm_token     String           @unique
+  device_type   String           // "ios" | "android" | "web"
+  app_type      String           // "user" | "provider" | "helper" | "admin"
+  is_active     Boolean          @default(true)
+  created_at    DateTime         @default(now())
+  updated_at    DateTime         @updatedAt
+
+  user          User?            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  provider      ServiceProvider? @relation(fields: [provider_id], references: [id], onDelete: Cascade)
+  helper        ServicePerson?   @relation(fields: [helper_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([provider_id])
+  @@index([helper_id])
+  @@map("device_tokens")
+}
+
+// Persistent notification storage
+model Notification {
+  id              String    @id @default(uuid())
+  recipient_type  String    // "user" | "provider" | "helper"
+  recipient_id    String
+  type            String    // "service_request" | "status_update" | "helper_assigned" | "payment"
+  title           String
+  body            String
+  data            Json?
+  reference_type  String?   // "service_request" | "payment"
+  reference_id    String?
+  is_read         Boolean   @default(false)
+  read_at         DateTime?
+  created_at      DateTime  @default(now())
+
+  @@index([recipient_type, recipient_id])
+  @@index([is_read])
+  @@index([created_at])
+  @@map("notifications")
+}
+

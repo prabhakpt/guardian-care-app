@@ -1,0 +1,30 @@
+# railway.api.toml — NestJS API service configuration
+# In Railway dashboard: API service → Settings → Config File Path → set to "railway.api.toml"
+
+[build]
+dockerfilePath = "Dockerfile.api"
+
+[deploy]
+startCommand = "node packages/api/dist/main"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+# Required environment variables — set in Railway dashboard → API Service → Variables:
+#   DATABASE_URL          → auto-injected by Railway PostgreSQL plugin
+#   REDIS_URL             → auto-injected by Railway Redis plugin (optional)
+#   PORT                  → 3001
+#   NODE_ENV              → production
+#   JWT_SECRET            → (same as web service)
+#   JWT_REFRESH_SECRET    → (same as web service)
+#   JWT_EXPIRES_IN        → 15m
+#   JWT_REFRESH_EXPIRES_IN → 7d
+#   CORS_ORIGINS          → https://your-web-service.up.railway.app
+#   EMAIL_PROVIDER        → nodemailer (or sendgrid)
+#   EMAIL_FROM_ADDRESS    → noreply@yourdomain.com
+#   EMAIL_FROM_NAME       → Golden Ages Care
+#   ADMIN_EMAIL           → your-email@domain.com
+#   FIREBASE_PROJECT_ID   → (from Firebase Console, optional)
+#   FIREBASE_CLIENT_EMAIL → (from Firebase Console, optional)
+#   FIREBASE_PRIVATE_KEY  → (from Firebase Console, optional)

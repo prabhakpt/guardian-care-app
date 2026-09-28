@@ -1,0 +1,72 @@
+# ─── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ─── Build outputs ────────────────────────────────────────────────────────────
+.next/
+out/
+build/
+dist/
+
+# ─── Testing ──────────────────────────────────────────────────────────────────
+coverage/
+.nyc_output
+
+# ─── Environment variables — NEVER commit real secrets ────────────────────────
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+packages/db/.env
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+*.pid
+*.seed
+*.pid.lock
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+build.log
+prebuild_error.log
+prebuild_output.log
+
+# ─── IDEs ─────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ─── Prisma ───────────────────────────────────────────────────────────────────
+# Keep migrations in git — they are required for production deploys
+# packages/db/prisma/migrations/   ← intentionally NOT ignored
+
+# ─── Docker ───────────────────────────────────────────────────────────────────
+docker-compose.override.yml
+
+# ─── Expo / React Native ──────────────────────────────────────────────────────
+.expo/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+android/
+ios/
+
+# ─── Misc ─────────────────────────────────────────────────────────────────────
+.turbo
+.vercel
+tmp/
+temp/
+.cache/
+allmdprojectfiles/
+md_files_duplicate/

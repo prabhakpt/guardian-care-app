@@ -1,0 +1,33 @@
+# railway.toml — Root level (Web service)
+# This file tells Railway how to build and run the Next.js web app.
+# The API service is configured separately via railway.api.toml (set in Railway dashboard).
+
+[build]
+dockerfilePath = "Dockerfile.web"
+
+[deploy]
+startCommand = "npm run start --workspace=apps/web"
+healthcheckPath = "/"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[[deploy.environmentVariables]]
+# Railway injects DATABASE_URL and REDIS_URL automatically from linked plugins.
+# Add all other env vars in the Railway dashboard → Service → Variables tab.
+# Required variables (set in Railway dashboard):
+#   DATABASE_URL          → auto-injected by Railway PostgreSQL plugin
+#   REDIS_URL             → auto-injected by Railway Redis plugin
+#   JWT_SECRET            → generate: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+#   JWT_REFRESH_SECRET    → generate same as above (use a DIFFERENT value)
+#   JWT_EXPIRES_IN        → 15m
+#   JWT_REFRESH_EXPIRES_IN → 7d
+#   NEXT_PUBLIC_APP_URL   → https://your-web-service.up.railway.app
+#   NEXT_PUBLIC_API_URL   → https://your-api-service.up.railway.app
+#   NODE_ENV              → production
+#   NEXT_TELEMETRY_DISABLED → 1
+#   EMAIL_PROVIDER        → nodemailer (or sendgrid)
+#   EMAIL_FROM_ADDRESS    → noreply@yourdomain.com
+#   EMAIL_FROM_NAME       → Golden Ages Care
+#   ADMIN_EMAIL           → your-email@domain.com
+#   ADMIN_REGISTRATION_CODE → (generate a secure random string)

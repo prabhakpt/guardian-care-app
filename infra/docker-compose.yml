@@ -1,0 +1,139 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: golden_ages_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: golden_ages
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - golden_ages_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: golden_ages_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - golden_ages_network
+
+  s3-local:
+    image: localstack/localstack:latest
+    container_name: golden_ages_s3
+    environment:
+      - SERVICES=s3
+      - DEBUG=1
+      - DATA_DIR=/tmp/localstack/data
+    ports:
+      - "4566:4566"
+    volumes:
+      - s3_data:/tmp/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - golden_ages_network
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: golden_ages_web
+    ports:
+      - "3000:3000"
+    environment:
+      # Database - credentials MUST match the postgres service above (postgres:root)
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/golden_ages?schema=public
+      # Redis
+      REDIS_URL: redis://redis:6379
+      # JWT
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      # App URLs
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+      # S3
+      AWS_ENDPOINT_URL: http://s3-local:4566
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-test}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-test}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      # Email
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-nodemailer}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@goldenages.com}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Golden Ages Care}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@goldenages.com}
+      # Firebase Push Notifications
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY}
+      # Expo
+      EXPO_PROJECT_ID: ${EXPO_PROJECT_ID}
+      # Admin
+      ADMIN_REGISTRATION_CODE: ${ADMIN_REGISTRATION_CODE:-golden-admin-2024}
+      # Node Environment
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      s3-local:
+        condition: service_healthy
+    networks:
+      - golden_ages_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  db-migrate:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: golden_ages_db_migrate
+    command: sh -c "npm run db:generate --workspace=packages/db && cd packages/db && npx prisma migrate deploy && npx prisma db seed"
+    environment:
+      DATABASE_URL: postgresql://postgres:root@postgres:5432/golden_ages?schema=public
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - golden_ages_network
+    restart: "no"
+    profiles:
+      - migrate
+
+volumes:
+  postgres_data:
+  redis_data:
+  s3_data:
+
+networks:
+  golden_ages_network:
+    driver: bridge
+
